@@ -83,6 +83,13 @@ func SetupHttp() {
 				stock.GET("", forwardTo(orderService))
 				stock.POST("/:id/add", forwardTo(orderService))
 			}
+			// Only the two read routes: search_service's routes that index and delete products have
+			// no auth of their own, and only catalog_service's changes should reach them.
+			search := v1.Group("/search/products")
+			{
+				search.POST("/search", forwardTo(searchService))
+				search.POST("/autocomplete", forwardTo(searchService))
+			}
 		}
 	}
 	r.Run(":10000")

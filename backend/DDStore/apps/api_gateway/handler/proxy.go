@@ -17,6 +17,7 @@ var (
 	userService    = &url.URL{Scheme: "http", Host: "user_service:6666"}
 	productService = &url.URL{Scheme: "http", Host: "product_service:8888"}
 	orderService   = &url.URL{Scheme: "http", Host: "order_service:7777"}
+	searchService  = &url.URL{Scheme: "http", Host: "search_service:8889"}
 )
 
 // forwardTo returns a handler that forwards the request to the same path on service, without

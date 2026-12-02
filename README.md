@@ -16,6 +16,7 @@ flowchart LR
     gateway --> user[user_service]
     gateway --> product[product_service]
     gateway --> order[order_service]
+    gateway --> search[search_service]
     gateway -- ProductCreated --> mq[[RabbitMQ]]
     mq --> product
     product -- ProductIndex --> mq
@@ -131,6 +132,7 @@ sets the `access_token` cookie that the other routes check.
 | Guest checkout | `POST /order/guest` | Anyone; returns the order id and the Stripe Checkout URL |
 | Payment | `POST /payment/checkout/:id` | Logged in; returns the Stripe Checkout URL |
 | Stock | `GET /stock?ids=…`, `POST /stock/:id/add` | admin / owner |
+| Search | `POST /search/products/search`, `POST /search/products/autocomplete` | Anyone |
 
 An order body lists its items:
 
@@ -139,6 +141,12 @@ An order body lists its items:
 ```
 
 Guest checkout adds the customer: `{ "name": "...", "email": "...", "data": [ ... ] }`.
+
+Both search routes take this body; `current` is the page, starting at 1:
+
+```json
+{ "state": { "current": 1, "resultsPerPage": 20, "searchTerm": "gaming" } }
+```
 
 ## Observability
 
@@ -170,6 +178,23 @@ Get-Content loadtest/place-orders.js -Raw | docker run --rm -i --network ddstore
 ```
 
 The options (`ORDERS`, `MODE=user|guest`, `PRODUCT_ID`, ...) are described at the top of the script.
+
+[`loadtest/stress-ramp.js`](backend/DDStore/loadtest/stress-ramp.js) finds the breaking point: it raises
+the request rate step by step and reports the last rate the system handled within the limits, and what
+went wrong at the next one. `PROFILE=browse`, `account` or `order` loads one part of the system, and the
+default `mix` loads all of them. Start the stack with `docker compose up -d` first: with an attached
+`docker compose up` the run measures how fast your terminal can show the logs.
+
+```bash
+docker run --rm -i --network ddstore_default -e BASE_URL=http://api_gateway:10000/api/v1 \
+    grafana/k6:2.2.0 run - < loadtest/stress-ramp.js
+```
+
+On PowerShell:
+
+```powershell
+Get-Content loadtest/stress-ramp.js -Raw | docker run --rm -i --network ddstore_default -e BASE_URL=http://api_gateway:10000/api/v1 grafana/k6:2.2.0 run -
+```
 
 ## Tests
 
