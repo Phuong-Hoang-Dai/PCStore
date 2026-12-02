@@ -6,6 +6,7 @@
 #               http://localhost:5601 (Kibana); MongoDB Compass: mongodb://127.0.0.1:27018
 # Logs:         Kibana > Discover > "DDStore logs"; search transaction_id : "<X-Transaction-Id>"
 # Secrets (JWT, Stripe) come from .env next to this file; see .env.example.
+# Search comparison: docker compose --profile search-bench up -d --build search_es_bench search_sql_service
 name: ddstore
 
 x-go-service: &go-service
@@ -189,6 +190,42 @@ services:
             elasticsearch:
                 condition: service_healthy
             rabbitmq:
+                condition: service_healthy
+
+    # The two sides of the search comparison (loadtest/search-compare.js): the same API and the same
+    # fake products, in Elasticsearch and in Postgres. They have their own index and database, so the
+    # fake products don't reach the storefront, and Filebeat doesn't ship their logs, as that would
+    # load the Elasticsearch being measured.
+    search_es_bench:
+        profiles: [search-bench]
+        build: ./apps/search_service
+        environment:
+            APP_NAME: "DDStore Search"
+            GIN_MODE: release
+            LOG_LEVEL: "1"
+            PORT: "8889"
+            ES_ADDRESSES: "http://elasticsearch:9200"
+            ES_INDEX: "products_bench"
+            BROKER_URI: "amqp://ddstore:ddstore@rabbitmq:5672/"
+            # Not ProductIndex: this consumer would take messages meant for search_service.
+            PRODUCT_INDEX_QUEUE: "ProductIndexBench"
+        depends_on:
+            elasticsearch:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+
+    search_sql_service:
+        profiles: [search-bench]
+        build: ./apps/search_sql_service
+        environment:
+            APP_NAME: "DDStore Search SQL"
+            GIN_MODE: release
+            LOG_LEVEL: "1"
+            PORT: "8890"
+            DB_CONN_STR: "postgres://ddstore:ddstore@postgres:5432/ddstore_search?sslmode=disable"
+        depends_on:
+            postgres:
                 condition: service_healthy
 
     frontend:

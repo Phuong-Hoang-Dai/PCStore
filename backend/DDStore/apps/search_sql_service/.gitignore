@@ -1,0 +1,6 @@
+# local env
+configs/.env
+
+# build output
+/search_sql_service
+search_sql_service.exe
